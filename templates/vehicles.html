@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Available Cars</h2>
+<form class="d-flex mb-4" method="get" action="/vehicles">
+  <input class="form-control me-2" name="q" value="{{ q }}" placeholder="Search by brand or model">
+  <button class="btn btn-outline-primary">Search</button>
+</form>
+<div class="row">
+  {% for car in cars %}
+  <div class="col-md-4 mb-3">
+    <div class="card h-100">
+      <div class="card-body">
+        <h5 class="card-title">{{ car.brand }} {{ car.model }}</h5>
+        <p class="text-muted">{{ car.category }}</p>
+        <p>Rs. {{ car.daily_price }} / day<br>Rs. {{ car.weekly_price }} / week</p>
+        <a href="/vehicle/{{ car.id }}" class="btn btn-primary">View</a>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <p>No cars found.</p>
+  {% endfor %}
+</div>
+{% endblock %}
