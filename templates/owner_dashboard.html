@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block content %}
+{% set confirmed = bookings|selectattr('status', 'equalto', 'confirmed')|list %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2 class="mb-0">Your fleet</h2>
+  <a href="/owner/add-vehicle" class="btn btn-plate">List a car</a>
+</div>
+<div class="row g-3 mb-4">
+  <div class="col-md-4"><div class="stat"><div class="text-muted">Cars listed</div><div class="num">{{ cars|length }}</div></div></div>
+  <div class="col-md-4"><div class="stat"><div class="text-muted">Confirmed bookings</div><div class="num">{{ confirmed|length }}</div></div></div>
+  <div class="col-md-4"><div class="stat"><div class="text-muted">Booked revenue</div><div class="num">Rs. {{ confirmed|sum(attribute='total_price') }}</div></div></div>
+</div>
+
+<h4>Your cars</h4>
+<div class="table-responsive mb-4"><table class="table align-middle">
+  <thead><tr><th>Car</th><th>Daily</th><th>Weekly</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  {% for c in cars %}
+    <tr><td>{{ c.brand }} {{ c.model }}<br><span class="plate">{{ c.registration_number }}</span></td>
+      <td>Rs. {{ c.daily_price }}</td><td>Rs. {{ c.weekly_price }}</td>
+      <td><span class="badge {% if c.status == 'active' %}text-bg-success{% else %}text-bg-secondary{% endif %}">{{ c.status }}</span></td>
+      <td><div class="d-flex gap-2 justify-content-end">
+        <a class="btn btn-sm btn-outline-dark" href="/owner/edit-vehicle/{{ c.vehicle_id }}">Edit</a>
+        <form method="post" action="/owner/toggle-vehicle/{{ c.vehicle_id }}">
+          <button class="btn btn-sm btn-outline-secondary">{% if c.status == 'active' %}Hide from search{% else %}Show in search{% endif %}</button></form>
+      </div></td></tr>
+  {% else %}
+    <tr><td colspan="5" class="text-center text-muted py-4">No cars yet. <a href="/owner/add-vehicle">List your first car</a></td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+
+<h4>Bookings on your cars</h4>
+<div class="table-responsive"><table class="table align-middle">
+  <thead><tr><th>Booking</th><th>Car</th><th>Customer</th><th>Pickup</th><th>Return</th><th>Total</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for b in bookings %}
+    <tr><td>#{{ b.booking_id }}</td><td>{{ b.vehicle.brand }} {{ b.vehicle.model }}</td><td>{{ b.customer.name }}</td>
+      <td>{{ b.start_date }}</td><td>{{ b.end_date }}</td><td>Rs. {{ b.total_price }}</td>
+      <td><span class="badge {% if b.status == 'confirmed' %}text-bg-success{% else %}text-bg-secondary{% endif %}">{{ b.status }}</span></td></tr>
+  {% else %}
+    <tr><td colspan="7" class="text-center text-muted py-4">No bookings on your cars yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

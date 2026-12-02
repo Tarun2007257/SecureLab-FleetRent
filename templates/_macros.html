@@ -1,0 +1,25 @@
+{% macro visual(car, large=False) %}
+  {% if car.images %}
+    <img src="{{ car.images[0].image_path }}" class="{% if large %}img-fluid rounded-4{% else %}car-img{% endif %}" alt="{{ car.brand }} {{ car.model }}">
+  {% else %}
+    <div class="car-visual {{ (car.category or '')|lower }} {% if large %}large{% endif %}">{{ car.brand }}</div>
+  {% endif %}
+{% endmacro %}
+
+{% macro car_card(car) %}
+<div class="col-md-6 col-xl-4 mb-4">
+  <div class="car-card">
+    {{ visual(car) }}
+    <div class="car-body">
+      <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+        <h5 class="mb-0">{{ car.brand }} {{ car.model }}</h5>
+        {% if car.category %}<span class="tag">{{ car.category }}</span>{% endif %}
+      </div>
+      <div class="mb-3"><span class="plate">{{ car.registration_number }}</span></div>
+      <div class="price">Rs. {{ car.daily_price }} <small>per day</small></div>
+      <div class="text-muted small mb-3">Rs. {{ car.weekly_price }} per week</div>
+      <a href="/vehicle/{{ car.vehicle_id }}" class="btn btn-go mt-auto">View and book</a>
+    </div>
+  </div>
+</div>
+{% endmacro %}

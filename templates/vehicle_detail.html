@@ -1,8 +1,37 @@
 {% extends "base.html" %}
+{% from "_macros.html" import visual %}
 {% block content %}
-<h2>{{ car.brand }} {{ car.model }}</h2>
-<p class="text-muted">{{ car.category }}</p>
-<p>{{ car.description }}</p>
-<p><strong>Rs. {{ car.daily_price }}</strong> per day | <strong>Rs. {{ car.weekly_price }}</strong> per week</p>
-<a href="/vehicles" class="btn btn-secondary">Back</a>
+<a href="/vehicles" class="d-inline-block mb-3">Back to all cars</a>
+<div class="row g-4">
+  <div class="col-lg-7">{{ visual(car, True) }}</div>
+  <div class="col-lg-5">
+    <h2 class="mb-1">{{ car.brand }} {{ car.model }}</h2>
+    <p class="mb-2"><span class="plate">{{ car.registration_number }}</span>
+      {% if car.category %}<span class="tag ms-2">{{ car.category }}</span>{% endif %}</p>
+    <p class="text-muted small">Listed by {{ car.owner.name }}</p>
+    <p>{{ car.description }}</p>
+    <div class="price">Rs. {{ car.daily_price }} <small>per day</small> &nbsp; Rs. {{ car.weekly_price }} <small>per week</small></div>
+    <p class="text-muted small mt-2">Rents for {{ car.min_duration }} to {{ car.max_duration }} days. Each full 7 days costs the weekly price. Remaining days cost the daily price.</p>
+
+    {% if current_user.is_authenticated and current_user.role == 'customer' %}
+    <form method="post" action="/book/{{ car.vehicle_id }}" id="book-form" class="panel"
+          data-daily="{{ car.daily_price }}" data-weekly="{{ car.weekly_price }}"
+          data-min="{{ car.min_duration }}" data-max="{{ car.max_duration }}">
+      <h5>Book this car</h5>
+      <div class="mb-2"><label class="form-label" for="start_date">Pickup date</label>
+        <input class="form-control" type="date" id="start_date" name="start_date" min="{{ today }}" required></div>
+      <div class="mb-2"><label class="form-label" for="end_date">Return date</label>
+        <input class="form-control" type="date" id="end_date" name="end_date" min="{{ today }}" required></div>
+      <div class="price-box" id="price-out" aria-live="polite">Choose both dates to see the price.</div>
+      <p class="text-muted small">The final price is calculated again by the server when you confirm.</p>
+      <button class="btn btn-go w-100">Confirm booking</button>
+    </form>
+    {% elif current_user.is_authenticated %}
+      <div class="alert alert-info">Only customer accounts can book. Log in with a customer account.</div>
+    {% else %}
+      <a href="/login" class="btn btn-go">Log in to book</a>
+    {% endif %}
+  </div>
+</div>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='booking.js') }}"></script>{% endblock %}

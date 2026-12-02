@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="panel mx-auto" style="max-width:460px">
+  <h2 class="mb-3">Create your account</h2>
+  <form method="post">
+    <div class="mb-3"><label class="form-label" for="name">Name</label><input class="form-control" id="name" name="name" required></div>
+    <div class="mb-3"><label class="form-label" for="email">Email</label><input class="form-control" id="email" type="email" name="email" required></div>
+    <div class="mb-3"><label class="form-label" for="password">Password</label>
+      <input class="form-control" id="password" type="password" name="password" required>
+      <div class="form-text">Use 8 or more characters with an upper case letter, a lower case letter and a digit.</div></div>
+    <div class="mb-3"><label class="form-label" for="role">I want to</label>
+      <select class="form-select" id="role" name="role">
+        <option value="customer">Rent cars</option><option value="owner">List my cars</option></select></div>
+    <button class="btn btn-go w-100">Create account</button>
+  </form>
+</div>
+{% endblock %}
