@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 350" role="img" aria-label="city illustration">
+<rect width="600" height="350" fill="#e9ecef"/>
+<rect y="290" width="600" height="60" fill="#d3d9df"/>
+<rect y="288" width="600" height="4" fill="#bcc4cc"/>
+<ellipse cx="300" cy="300" rx="250" ry="14" fill="#000" opacity=".14"/>
+<path d="M56 262 L56 212 Q56 192 82 188 L170 182 L226 126 Q234 118 246 118 L378 118 Q392 118 402 128 L452 182 L520 190 Q546 196 546 215 L546 262 Z" fill="#7d8794"/>
+<path d="M186 180 L232 134 L292 134 L292 180 Z M304 180 L304 134 L378 134 L430 180 Z" fill="#dbe7f1" stroke="#1d2230" stroke-width="3" stroke-linejoin="round"/>
+<rect x="296" y="120" width="8" height="52" fill="#7d8794"/>
+<path d="M56 262 L56 212 Q56 192 82 188 L170 182 L226 126 Q234 118 246 118 L378 118 Q392 118 402 128 L452 182 L520 190 Q546 196 546 215 L546 262 Z" fill="none" stroke="#1d2230" stroke-width="3" stroke-linejoin="round"/>
+<rect x="500" y="196" width="26" height="12" rx="4" fill="#ffd23f" stroke="#1d2230" stroke-width="2"/>
+<rect x="76" y="196" width="18" height="12" rx="3" fill="#d6372f" stroke="#1d2230" stroke-width="2"/>
+<rect x="250" y="206" width="40" height="5" rx="2" fill="#1d2230" opacity=".35"/>
+<g><circle cx="160" cy="262" r="42" fill="#1d2230"/><circle cx="160" cy="262" r="22" fill="#c8cfd8"/><circle cx="160" cy="262" r="7" fill="#1d2230"/></g>
+<g><circle cx="444" cy="262" r="42" fill="#1d2230"/><circle cx="444" cy="262" r="22" fill="#c8cfd8"/><circle cx="444" cy="262" r="7" fill="#1d2230"/></g>
+</svg>

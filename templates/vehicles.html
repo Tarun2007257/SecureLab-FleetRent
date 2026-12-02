@@ -1,10 +1,17 @@
 {% extends "base.html" %}
 {% from "_macros.html" import car_card %}
 {% block content %}
+<ul class="nav nav-pills mb-4">
+  <li class="nav-item"><a class="nav-link {% if not vtype %}active btn-go{% endif %}" href="/vehicles">All</a></li>
+  {% for key, label in types.items() %}
+  <li class="nav-item"><a class="nav-link {% if vtype == key %}active btn-go{% endif %}" href="/vehicles?type={{ key }}">{{ label }}</a></li>
+  {% endfor %}
+</ul>
 <div class="row g-4">
   <div class="col-lg-3">
     <form method="get" action="/vehicles" class="panel">
-      <h5 class="mb-3">Filter cars</h5>
+      <input type="hidden" name="type" value="{{ vtype }}">
+      <h5 class="mb-3">Filter</h5>
       <div class="mb-3"><label class="form-label" for="q">Brand or model</label>
         <input class="form-control" id="q" name="q" value="{{ q }}"></div>
       <div class="mb-3"><label class="form-label" for="category">Category</label>
@@ -21,14 +28,14 @@
           <option value="price_desc" {% if sort == 'price_desc' %}selected{% endif %}>Price, high to low</option>
         </select></div>
       <button class="btn btn-go w-100">Show cars</button>
-      <a href="/vehicles" class="btn btn-link w-100">Clear filters</a>
+      <a href="/vehicles{% if vtype %}?type={{ vtype }}{% endif %}" class="btn btn-link w-100">Clear filters</a>
     </form>
   </div>
   <div class="col-lg-9">
-    <h2 class="mb-3">Cars to rent <span class="text-muted fs-6 fw-normal">{{ cars|length }} found</span></h2>
+    <h2 class="mb-3">{{ types[vtype] if vtype else "All vehicles" }} <span class="text-muted fs-6 fw-normal">{{ cars|length }} found</span></h2>
     <div class="row">
       {% for car in cars %}{{ car_card(car) }}{% else %}
-      <div class="panel"><p class="mb-2">No cars match these filters.</p><a href="/vehicles">Clear filters</a></div>
+      <div class="panel"><p class="mb-2">Nothing matches these filters.</p><a href="/vehicles{% if vtype %}?type={{ vtype }}{% endif %}">Clear filters</a></div>
       {% endfor %}
     </div>
   </div>
