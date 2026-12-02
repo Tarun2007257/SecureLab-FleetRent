@@ -1,0 +1,62 @@
+:root {
+  --asphalt: #1d2230;
+  --plate: #f5c518;
+  --teal: #0e7c7b;
+  --teal-dark: #0a5f5e;
+  --paper: #f1f3f4;
+  --line: #dde2e6;
+  --muted: #5d6877;
+  --suv: #24424a; --sedan: #3b3f5c; --hatchback: #5a3d2e; --other: #33403a;
+}
+body { background: var(--paper); color: var(--asphalt); font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.55; }
+h1, h2, h3, h4, h5 { font-weight: 700; letter-spacing: -0.01em; }
+a { color: var(--teal); }
+:focus-visible { outline: 3px solid var(--plate); outline-offset: 2px; }
+
+.navbar { background: var(--asphalt) !important; }
+.navbar-brand { font-weight: 800; letter-spacing: -0.02em; }
+.brand-mark { display: inline-block; background: var(--plate); color: var(--asphalt); padding: 0 8px; border-radius: 4px; margin-left: 2px; }
+
+.btn-go { background: var(--teal); border-color: var(--teal); color: #fff; font-weight: 600; }
+.btn-go:hover, .btn-go:focus { background: var(--teal-dark); border-color: var(--teal-dark); color: #fff; }
+.btn-plate { background: var(--plate); border-color: var(--plate); color: var(--asphalt); font-weight: 700; }
+.btn-plate:hover { background: #e0b310; border-color: #e0b310; color: var(--asphalt); }
+
+/* number plate: the registration number shown the way it appears on the road */
+.plate { display: inline-block; background: var(--plate); color: #111; border: 2px solid #111; border-radius: 6px; padding: 1px 10px; font-weight: 800; font-size: .8rem; letter-spacing: .08em; white-space: nowrap; }
+
+.hero { background: var(--asphalt); color: #fff; border-radius: 18px; padding: 56px 40px; margin-bottom: 40px; position: relative; overflow: hidden; }
+.hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: repeating-linear-gradient(90deg, var(--plate) 0 48px, transparent 48px 96px); }
+.hero h1 { font-size: clamp(2rem, 5vw, 3.2rem); font-weight: 800; max-width: 14ch; line-height: 1.08; }
+.hero p { color: #c4ccd8; max-width: 46ch; }
+.search-box { background: #fff; border-radius: 12px; padding: 6px; max-width: 540px; }
+.search-box input { border: 0; box-shadow: none; }
+.hero-cats a { color: #fff; border: 1px solid #4a5468; border-radius: 8px; padding: 5px 14px; margin: 0 8px 8px 0; display: inline-block; text-decoration: none; font-size: .9rem; }
+.hero-cats a:hover { border-color: var(--plate); color: var(--plate); }
+
+.car-card { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; height: 100%; display: flex; flex-direction: column; }
+.car-card:hover { border-color: var(--teal); }
+.car-img, .car-visual { height: 170px; width: 100%; }
+.car-img { object-fit: cover; }
+.car-visual { display: flex; align-items: flex-end; padding: 14px 16px; color: #fff; font-weight: 800; font-size: 1.6rem; letter-spacing: -0.02em; background: var(--other); }
+.car-visual.suv { background: var(--suv); } .car-visual.sedan { background: var(--sedan); } .car-visual.hatchback { background: var(--hatchback); }
+.car-visual.large { height: 300px; font-size: 2.6rem; border-radius: 14px; }
+.car-body { padding: 16px; display: flex; flex-direction: column; flex: 1; }
+.price { font-size: 1.3rem; font-weight: 800; }
+.price small { font-size: .78rem; font-weight: 500; color: var(--muted); }
+.tag { display: inline-block; font-size: .78rem; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 1px 8px; }
+
+.panel { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+.stat { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+.stat .num { font-size: 2rem; font-weight: 800; line-height: 1.1; }
+.price-box { background: #fff8d6; border: 1px solid #ecd77a; border-radius: 10px; padding: 12px 14px; margin: 12px 0; }
+.table { background: #fff; }
+.table > :not(caption) > * > * { padding: .75rem .9rem; }
+
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.step { border-left: 4px solid var(--plate); background: #fff; padding: 14px 18px; border-radius: 0 10px 10px 0; }
+.step h5 { margin-bottom: 2px; font-size: 1.05rem; }
+
+footer { background: var(--asphalt); color: #aab3c2; padding: 22px 0; margin-top: 56px; font-size: .88rem; }
+.err-code { font-size: 5rem; font-weight: 800; line-height: 1; }
+@media (max-width: 576px) { .hero { padding: 36px 22px; } }

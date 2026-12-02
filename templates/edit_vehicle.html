@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="panel mx-auto" style="max-width:560px">
+  <h2 class="mb-1">Edit {{ car.brand }} {{ car.model }}</h2>
+  <p class="mb-3"><span class="plate">{{ car.registration_number }}</span></p>
+  <form method="post">
+    <div class="mb-3"><label class="form-label" for="category">Category</label><input class="form-control" id="category" name="category" value="{{ car.category or '' }}"></div>
+    <div class="mb-3"><label class="form-label" for="description">Description</label><textarea class="form-control" id="description" name="description" rows="3">{{ car.description or '' }}</textarea></div>
+    <div class="row">
+      <div class="col mb-3"><label class="form-label" for="daily">Daily price (Rs.)</label><input class="form-control" id="daily" name="daily_price" value="{{ car.daily_price }}" required></div>
+      <div class="col mb-3"><label class="form-label" for="weekly">Weekly price (Rs.)</label><input class="form-control" id="weekly" name="weekly_price" value="{{ car.weekly_price }}" required></div>
+    </div>
+    <div class="row">
+      <div class="col mb-3"><label class="form-label" for="min">Fewest days</label><input class="form-control" id="min" name="min_duration" value="{{ car.min_duration }}" required></div>
+      <div class="col mb-3"><label class="form-label" for="max">Most days</label><input class="form-control" id="max" name="max_duration" value="{{ car.max_duration }}" required></div>
+    </div>
+    <button class="btn btn-go">Save changes</button>
+    <a href="/owner/dashboard" class="btn btn-link">Cancel</a>
+  </form>
+</div>
+{% endblock %}

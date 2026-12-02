@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="panel mx-auto" style="max-width:420px">
+  <h2 class="mb-3">Log in</h2>
+  <form method="post">
+    <div class="mb-3"><label class="form-label" for="email">Email</label><input class="form-control" id="email" type="email" name="email" required></div>
+    <div class="mb-3"><label class="form-label" for="password">Password</label><input class="form-control" id="password" type="password" name="password" required></div>
+    <button class="btn btn-go w-100">Log in</button>
+  </form>
+  <p class="text-muted small mt-3 mb-0">New here? <a href="/register">Create an account</a></p>
+</div>
+{% endblock %}
