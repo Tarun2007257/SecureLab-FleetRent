@@ -52,28 +52,52 @@ def calc_price(vehicle, start, end):
     return weeks * vehicle.weekly_price + rest * vehicle.daily_price
 
 
-def active_categories():
-    rows = (db.session.query(Vehicle.category)
-            .filter(Vehicle.status == "active", Vehicle.category.isnot(None)).distinct().all())
-    return sorted(r[0] for r in rows if r[0])
+VEHICLE_TYPES = {"car": "Cars", "luxury": "Luxury cars", "scooter": "Scooters", "bike": "Bikes"}
+
+
+def apply_type(query, vtype):
+    """Narrow a Vehicle query to cars, luxury cars, scooters or bikes."""
+    if vtype == "luxury":
+        return query.filter(Vehicle.vehicle_type == "car", Vehicle.category == "Luxury")
+    if vtype == "car":
+        return query.filter(Vehicle.vehicle_type == "car",
+                            db.or_(Vehicle.category.is_(None), Vehicle.category != "Luxury"))
+    if vtype in ("scooter", "bike"):
+        return query.filter(Vehicle.vehicle_type == vtype)
+    return query
+
+
+def active_vehicles(vtype=""):
+    return apply_type(Vehicle.query.filter(Vehicle.status == "active"), vtype)
+
+
+def active_categories(vtype=""):
+    return sorted({v.category for v in active_vehicles(vtype).all() if v.category})
 
 
 # ---------- public pages ----------
 @app.route("/")
 def home():
-    featured = Vehicle.query.filter_by(status="active").order_by(Vehicle.vehicle_id).limit(3).all()
-    return render_template("home.html", featured=featured, categories=active_categories(),
-                           car_count=Vehicle.query.filter_by(status="active").count())
+    sections = []
+    for key in ("luxury", "car", "scooter", "bike"):
+        items = active_vehicles(key).order_by(Vehicle.vehicle_id).limit(3).all()
+        if items:
+            sections.append((key, VEHICLE_TYPES[key], items))
+    return render_template("home.html", sections=sections, types=VEHICLE_TYPES,
+                           total=active_vehicles().count())
 
 
 @app.route("/vehicles")
 def vehicles():
+    vtype = request.args.get("type", "").strip()
+    if vtype not in VEHICLE_TYPES:
+        vtype = ""
     q = request.args.get("q", "").strip()
     category = request.args.get("category", "").strip()
     max_price = request.args.get("max_price", "").strip()
     sort = request.args.get("sort", "").strip()
 
-    query = Vehicle.query.filter(Vehicle.status == "active")
+    query = active_vehicles(vtype)
     if q:
         query = query.filter(Vehicle.brand.ilike(f"%{q}%") | Vehicle.model.ilike(f"%{q}%"))
     if category:
@@ -86,7 +110,8 @@ def vehicles():
         query = query.order_by(Vehicle.daily_price.desc())
 
     return render_template("vehicles.html", cars=query.all(), q=q, category=category,
-                           max_price=max_price, sort=sort, categories=active_categories())
+                           max_price=max_price, sort=sort, vtype=vtype, types=VEHICLE_TYPES,
+                           categories=active_categories(vtype))
 
 
 @app.route("/vehicle/<int:vehicle_id>")
@@ -241,7 +266,10 @@ def add_vehicle():
         f = request.form
         vals, err = read_vehicle_form(f)
         reg = f.get("registration_number", "").strip().upper()
-        if err:
+        vtype = f.get("vehicle_type", "car")
+        if vtype not in VEHICLE_TYPES:
+            flash("Choose what kind of vehicle you are listing.", "danger")
+        elif err:
             flash(err, "danger")
         elif not f.get("brand", "").strip() or not f.get("model", "").strip() or not reg:
             flash("Brand, model and registration number are required.", "danger")
@@ -250,7 +278,8 @@ def add_vehicle():
         else:
             daily, weekly, min_d, max_d = vals
             v = Vehicle(owner_id=current_user.user_id, brand=f["brand"].strip(), model=f["model"].strip(),
-                        category=f.get("category", "").strip(), registration_number=reg,
+                        category="Luxury" if vtype == "luxury" else f.get("category", "").strip(),
+                        vehicle_type="car" if vtype == "luxury" else vtype, registration_number=reg,
                         description=f.get("description", "").strip(),
                         daily_price=daily, weekly_price=weekly, min_duration=min_d, max_duration=max_d)
             if f.get("image_url", "").strip():
@@ -260,7 +289,7 @@ def add_vehicle():
             log_event("vehicle_added", f"Vehicle {v.vehicle_id} added", current_user.user_id)
             flash("Vehicle listed.", "success")
             return redirect(url_for("owner_dashboard"))
-    return render_template("add_vehicle.html")
+    return render_template("add_vehicle.html", types=VEHICLE_TYPES)
 
 
 @app.route("/owner/edit-vehicle/<int:vehicle_id>", methods=["GET", "POST"])

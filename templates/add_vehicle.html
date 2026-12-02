@@ -1,13 +1,17 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="panel mx-auto" style="max-width:560px">
-  <h2 class="mb-3">List a car</h2>
+  <h2 class="mb-3">List a vehicle</h2>
   <form method="post">
+    <div class="mb-3"><label class="form-label" for="vehicle_type">What are you listing?</label>
+      <select class="form-select" id="vehicle_type" name="vehicle_type">
+        {% for key, label in types.items() %}<option value="{{ key }}">{{ label[:-1] if label.endswith('s') else label }}</option>{% endfor %}
+      </select></div>
     <div class="row">
       <div class="col mb-3"><label class="form-label" for="brand">Brand</label><input class="form-control" id="brand" name="brand" required></div>
       <div class="col mb-3"><label class="form-label" for="model">Model</label><input class="form-control" id="model" name="model" required></div>
     </div>
-    <div class="mb-3"><label class="form-label" for="category">Category</label><input class="form-control" id="category" name="category" placeholder="SUV, Sedan or Hatchback"></div>
+    <div class="mb-3"><label class="form-label" for="category">Category</label><input class="form-control" id="category" name="category" placeholder="SUV, Sedan, Scooter, Cruiser (ignored for luxury cars)"></div>
     <div class="mb-3"><label class="form-label" for="reg">Registration number</label><input class="form-control" id="reg" name="registration_number" placeholder="TN 01 AB 1234" required></div>
     <div class="mb-3"><label class="form-label" for="description">Description</label><textarea class="form-control" id="description" name="description" rows="3"></textarea></div>
     <div class="row">
@@ -19,7 +23,7 @@
       <div class="col mb-3"><label class="form-label" for="max">Most days</label><input class="form-control" id="max" name="max_duration" value="30" required></div>
     </div>
     <div class="mb-3"><label class="form-label" for="img">Photo link (optional)</label><input class="form-control" id="img" name="image_url"></div>
-    <button class="btn btn-go">List car</button>
+    <button class="btn btn-go">List vehicle</button>
     <a href="/owner/dashboard" class="btn btn-link">Cancel</a>
   </form>
 </div>
