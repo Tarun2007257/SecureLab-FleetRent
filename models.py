@@ -12,6 +12,8 @@ class User(UserMixin, db.Model):
     email = db.Column(db.String(150), unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
     role = db.Column(db.String(20), nullable=False)
+    phone = db.Column(db.String(20))
+    email_verified = db.Column(db.Boolean, nullable=False, default=False)
 
     def get_id(self):
         return str(self.user_id)
@@ -63,3 +65,16 @@ class SecurityLog(db.Model):
     event_type = db.Column(db.String(100), nullable=False)
     description = db.Column(db.Text)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class OtpCode(db.Model):
+    """One-time codes for email verification, login and password reset. Only a hash of the code is stored."""
+    __tablename__ = "otp_codes"
+    otp_id = db.Column(db.Integer, primary_key=True)
+    email = db.Column(db.String(150), nullable=False, index=True)
+    purpose = db.Column(db.String(20), nullable=False)  # register, login or reset
+    code_hash = db.Column(db.String(64), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    attempts = db.Column(db.Integer, nullable=False, default=0)
+    used = db.Column(db.Boolean, nullable=False, default=False)

@@ -1,12 +1,26 @@
+import base64
+import hashlib
+import hmac
 import re
-from datetime import date, datetime
+import secrets
+import smtplib
+import ssl
+import urllib.parse
+import urllib.request
+from datetime import date, datetime, timedelta
+from email.message import EmailMessage
 from functools import wraps
 
-from flask import Flask, render_template, request, redirect, url_for, flash, abort
+from flask import Flask, render_template, request, redirect, url_for, flash, abort, session
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
-from werkzeug.security import generate_password_hash, check_password_hash
+# VULN V5: passwords are no longer hashed, they are kept as plain text in the database.
+# A real app must use generate_password_hash() / check_password_hash() (see the secure branch).
+def generate_password_hash(p): return p
+def check_password_hash(stored, given): return stored == given
 
-from models import db, User, Vehicle, Booking, VehicleImage, SecurityLog
+from sqlalchemy import text
+
+from models import db, User, Vehicle, Booking, VehicleImage, SecurityLog, OtpCode
 
 app = Flask(__name__)
 app.config.from_pyfile("config.py")
@@ -29,14 +43,13 @@ def log_event(event_type, description, user_id=None):
 
 
 def role_required(role):
+    # VULN V4: the role check is disabled, so any logged in user (customer or owner) can
+    # open any page, e.g. a customer can browse to /owner/dashboard directly.
     def deco(fn):
         @wraps(fn)
         def wrapper(*a, **k):
             if not current_user.is_authenticated:
                 return login_manager.unauthorized()
-            if current_user.role != role:
-                log_event("access_denied", f"{request.path} requires {role}", current_user.user_id)
-                abort(403)
             return fn(*a, **k)
         return wrapper
     return deco
@@ -99,7 +112,12 @@ def vehicles():
 
     query = active_vehicles(vtype)
     if q:
-        query = query.filter(Vehicle.brand.ilike(f"%{q}%") | Vehicle.model.ilike(f"%{q}%"))
+        # VULN V1: the search term is glued straight into raw SQL instead of using a bound parameter.
+        # Try searching for:  wagonr%' UNION SELECT user_id,name,email,password_hash,role,1,1,1,1,1,1,1,1 FROM users -- -
+        sql = text(f"SELECT vehicle_id FROM vehicles WHERE status='active' AND "
+                   f"(brand LIKE '%{q}%' OR model LIKE '%{q}%')")
+        ids = [row[0] for row in db.session.execute(sql).fetchall()]
+        query = query.filter(Vehicle.vehicle_id.in_(ids or [0]))
     if category:
         query = query.filter(Vehicle.category == category)
     if max_price.isdigit():
@@ -120,28 +138,162 @@ def vehicle_detail(vehicle_id):
     return render_template("vehicle_detail.html", car=car, today=date.today().isoformat())
 
 
+# ---------- one-time codes (OTP) ----------
+OTP_TTL = timedelta(minutes=5)
+OTP_MAX_ATTEMPTS = 5
+OTP_RESEND_SECONDS = 60
+OTP_TITLES = {"register": "Verify your email", "login": "Enter your login code", "reset": "Enter your reset code"}
+
+
+def hash_otp(email, purpose, code):
+    key = app.config["SECRET_KEY"].encode()
+    return hmac.new(key, f"{email}|{purpose}|{code}".encode(), hashlib.sha256).hexdigest()
+
+
+def ssl_context():
+    try:  # certifi avoids certificate errors with the python.org Python on Mac
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return ssl.create_default_context()
+
+
+def send_email_otp(to_email, purpose, code):
+    cfg = app.config
+    msg = EmailMessage()
+    msg["Subject"] = f"Your FleetRent code is {code}"
+    msg["From"] = cfg.get("MAIL_FROM") or cfg["MAIL_USERNAME"]
+    msg["To"] = to_email
+    msg.set_content(f"Your FleetRent {purpose} code is {code}.\nIt works for 5 minutes.\n"
+                    "If you did not ask for this code, ignore this email.")
+    with smtplib.SMTP(cfg["MAIL_SERVER"], cfg.get("MAIL_PORT", 587), timeout=15) as smtp:
+        smtp.starttls(context=ssl_context())
+        smtp.login(cfg["MAIL_USERNAME"], cfg["MAIL_PASSWORD"])
+        smtp.send_message(msg)
+
+
+def send_sms_otp(phone, code):
+    cfg = app.config
+    to = "+91" + phone
+    if to not in cfg.get("SMS_ALLOWED_NUMBERS", []):
+        print(f"  SMS skipped: {to} is not in SMS_ALLOWED_NUMBERS (only your own numbers get real SMS)", flush=True)
+        return False
+    url = f"https://api.twilio.com/2010-04-01/Accounts/{cfg['TWILIO_SID']}/Messages.json"
+    body = urllib.parse.urlencode({"To": to, "From": cfg["TWILIO_FROM"],
+                                   "Body": f"FleetRent code: {code}. Valid for 5 minutes."}).encode()
+    req = urllib.request.Request(url, data=body)
+    token = base64.b64encode(f"{cfg['TWILIO_SID']}:{cfg['TWILIO_TOKEN']}".encode()).decode()
+    req.add_header("Authorization", "Basic " + token)
+    urllib.request.urlopen(req, timeout=15, context=ssl_context()).read()
+    return True
+
+
+def deliver_otp(email, phone, purpose, code):
+    """Send the code by email (and SMS if set up). Demo accounts (.test) and lab mode print it in the terminal."""
+    cfg = app.config
+    demo_account = email.endswith(".test")
+    real = cfg.get("OTP_MODE", "terminal") == "real" and not demo_account
+    if real:
+        if cfg.get("MAIL_SERVER"):
+            try:
+                send_email_otp(email, purpose, code)
+                print(f"OTP email sent to {email}", flush=True)
+            except Exception as e:
+                print(f"Could not send email: {type(e).__name__}: {e}", flush=True)
+        if cfg.get("TWILIO_SID") and phone:
+            try:
+                if send_sms_otp(phone, code):
+                    print(f"OTP SMS requested for {phone}", flush=True)
+            except Exception as e:
+                print(f"Could not send SMS: {type(e).__name__}: {e}", flush=True)
+    if not real or cfg.get("OTP_ALSO_PRINT"):
+        bar = "=" * 58
+        print(f"\n{bar}\n  FLEETRENT OTP ({purpose})    CODE: {code}\n"
+              f"  email: {email}    sms: {phone or 'n/a'}\n  valid for 5 minutes\n{bar}\n", flush=True)
+
+
+def issue_otp(email, purpose):
+    """Create and send a new code. Returns (sent, seconds_to_wait)."""
+    now = datetime.utcnow()
+    last = OtpCode.query.filter_by(email=email, purpose=purpose).order_by(OtpCode.otp_id.desc()).first()
+    if last:
+        wait = OTP_RESEND_SECONDS - (now - last.created_at).total_seconds()
+        if wait > 0:
+            return False, int(wait) + 1
+    OtpCode.query.filter_by(email=email, purpose=purpose, used=False).update({"used": True})
+    code = f"{secrets.randbelow(10 ** 6):06d}"
+    db.session.add(OtpCode(email=email, purpose=purpose, code_hash=hash_otp(email, purpose, code),
+                           expires_at=now + OTP_TTL))
+    db.session.commit()
+    user = User.query.filter_by(email=email).first()
+    deliver_otp(email, user.phone if user else None, purpose, code)
+    return True, 0
+
+
+def check_otp(email, purpose, code):
+    """Returns (result, attempts_left). result: ok, wrong, locked, expired or invalid."""
+    row = (OtpCode.query.filter_by(email=email, purpose=purpose, used=False)
+           .order_by(OtpCode.otp_id.desc()).first())
+    if row is None:
+        return "invalid", 0
+    if datetime.utcnow() > row.expires_at:
+        row.used = True
+        db.session.commit()
+        return "expired", 0
+    if row.attempts >= OTP_MAX_ATTEMPTS:
+        return "locked", 0
+    if hmac.compare_digest(row.code_hash, hash_otp(email, purpose, code)):
+        row.used = True
+        db.session.commit()
+        return "ok", 0
+    row.attempts += 1
+    db.session.commit()
+    left = OTP_MAX_ATTEMPTS - row.attempts
+    return ("locked" if left <= 0 else "wrong"), left
+
+
+def begin_otp(email, purpose):
+    session["otp_email"] = email
+    session["otp_purpose"] = purpose
+    return redirect(url_for("verify"))
+
+
+def mask_email(e):
+    name, _, domain = e.partition("@")
+    return f"{name[:2]}***@{domain}" if domain else e
+
+
 # ---------- auth ----------
 @app.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         email = request.form.get("email", "").strip().lower()
+        phone = re.sub(r"[\s-]", "", request.form.get("phone", ""))
         password = request.form.get("password", "")
         role = request.form.get("role", "customer")
+        existing = User.query.filter_by(email=email).first()
         if not name or not email or role not in ("customer", "owner"):
             flash("Fill in every field.", "danger")
+        elif not re.fullmatch(r"[6-9]\d{9}", phone):
+            flash("Enter a valid 10 digit mobile number.", "danger")
         elif not strong_password(password):
             flash("Password needs 8 or more characters with an upper case letter, a lower case letter and a digit.", "danger")
-        elif User.query.filter_by(email=email).first():
+        elif existing and existing.email_verified:
             flash("That email is already registered. Log in instead.", "danger")
         else:
-            user = User(name=name, email=email, role=role,
-                        password_hash=generate_password_hash(password))
-            db.session.add(user)
+            if existing:  # an earlier sign up was never verified, so start again
+                existing.name, existing.phone, existing.role = name, phone, role
+                existing.password_hash = generate_password_hash(password)
+                user = existing
+            else:
+                user = User(name=name, email=email, phone=phone, role=role, email_verified=False,
+                            password_hash=generate_password_hash(password))
+                db.session.add(user)
             db.session.commit()
-            log_event("register", f"New {role} registered", user.user_id)
-            flash("Account created. Log in to continue.", "success")
-            return redirect(url_for("login"))
+            log_event("register", f"New {role} signed up, waiting for verification", user.user_id)
+            issue_otp(email, "register")
+            return begin_otp(email, "register")
     return render_template("register.html")
 
 
@@ -150,16 +302,113 @@ def login():
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
+        # VULN V10: no rate limit / lockout on this route, so a password can be brute-forced
+        # with an unlimited number of attempts (e.g. Burp Intruder). The error below also leaks
+        # whether the email exists, which helps an attacker enumerate accounts.
         user = User.query.filter_by(email=email).first()
-        if user and check_password_hash(user.password_hash, password):
-            login_user(user)
-            log_event("login_success", "User logged in", user.user_id)
-            if user.role == "owner":
-                return redirect(url_for("owner_dashboard"))
-            return redirect(url_for("vehicles"))
+        if user is None:
+            flash("No account with that email.", "danger")
+            return render_template("login.html")
+        if check_password_hash(user.password_hash, password):
+            if not user.email_verified:
+                issue_otp(email, "register")
+                flash("Verify your email first. We sent you a code.", "info")
+                return begin_otp(email, "register")
+            issue_otp(email, "login")
+            log_event("login_password_ok", "Password accepted, waiting for OTP", user.user_id)
+            return begin_otp(email, "login")
         log_event("login_failed", f"Failed login attempt for {email}")
-        flash("Email or password is incorrect.", "danger")
+        flash("Wrong password.", "danger")
     return render_template("login.html")
+
+
+@app.route("/verify", methods=["GET", "POST"])
+def verify():
+    email, purpose = session.get("otp_email"), session.get("otp_purpose")
+    if not email or purpose not in OTP_TITLES:
+        return redirect(url_for("login"))
+    if request.method == "POST":
+        result, left = check_otp(email, purpose, request.form.get("code", "").strip())
+        user = User.query.filter_by(email=email).first()
+        uid = user.user_id if user else None
+        if result == "ok" and user:
+            session.pop("otp_email", None)
+            session.pop("otp_purpose", None)
+            if purpose == "register":
+                user.email_verified = True
+                db.session.commit()
+                log_event("email_verified", "Email verified", uid)
+                flash("Email verified. You can log in now.", "success")
+                return redirect(url_for("login"))
+            if purpose == "login":
+                login_user(user)
+                log_event("login_success", "Logged in with OTP", uid)
+                return redirect(url_for("owner_dashboard" if user.role == "owner" else "vehicles"))
+            session["reset_email"] = email
+            return redirect(url_for("reset_password"))
+        messages = {"expired": "That code has expired. Request a new one.",
+                    "locked": "Too many wrong attempts. Request a new code.",
+                    "wrong": f"Incorrect code. {left} attempt(s) left."}
+        flash(messages.get(result, "That code is not valid. Request a new one."), "danger")
+        log_event("otp_locked" if result == "locked" else "otp_failed", f"{purpose} code rejected ({result})", uid)
+    terminal_hint = app.config.get("OTP_MODE", "terminal") != "real" or email.endswith(".test")
+    return render_template("verify_otp.html", title=OTP_TITLES[purpose], masked=mask_email(email),
+                           terminal_hint=terminal_hint)
+
+
+@app.route("/resend-otp", methods=["POST"])
+def resend_otp():
+    email, purpose = session.get("otp_email"), session.get("otp_purpose")
+    if not email or purpose not in OTP_TITLES:
+        return redirect(url_for("login"))
+    user = User.query.filter_by(email=email).first()
+    if user and (purpose != "reset" or user.email_verified):
+        sent, wait = issue_otp(email, purpose)
+        if not sent:
+            flash(f"Please wait {wait} seconds before asking for another code.", "danger")
+            return redirect(url_for("verify"))
+    flash("A new code has been sent.", "info")
+    return redirect(url_for("verify"))
+
+
+@app.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        if not email:
+            flash("Enter your email.", "danger")
+        else:
+            user = User.query.filter_by(email=email).first()
+            if user and user.email_verified:
+                issue_otp(email, "reset")
+                log_event("password_reset_requested", "Reset code requested", user.user_id)
+            # same answer whether or not the email exists, so nobody can check who has an account
+            flash("If that email is registered, we have sent a reset code.", "info")
+            return begin_otp(email, "reset")
+    return render_template("forgot_password.html")
+
+
+@app.route("/reset-password", methods=["GET", "POST"])
+def reset_password():
+    email = session.get("reset_email")
+    if not email:
+        return redirect(url_for("forgot_password"))
+    if request.method == "POST":
+        password = request.form.get("password", "")
+        if password != request.form.get("confirm", ""):
+            flash("The two passwords do not match.", "danger")
+        elif not strong_password(password):
+            flash("Password needs 8 or more characters with an upper case letter, a lower case letter and a digit.", "danger")
+        else:
+            user = User.query.filter_by(email=email).first()
+            if user:
+                user.password_hash = generate_password_hash(password)
+                db.session.commit()
+                log_event("password_reset", "Password changed with reset code", user.user_id)
+            session.pop("reset_email", None)
+            flash("Password changed. Log in with your new password.", "success")
+            return redirect(url_for("login"))
+    return render_template("reset_password.html")
 
 
 @app.route("/logout")
@@ -224,7 +473,10 @@ def my_bookings():
 @app.route("/cancel-booking/<int:booking_id>", methods=["POST"])
 @role_required("customer")
 def cancel_booking(booking_id):
-    b = Booking.query.filter_by(booking_id=booking_id, customer_id=current_user.user_id).first_or_404()
+    # VULN V3 (IDOR): the booking is looked up by id only, with no check that it belongs
+    # to current_user. Any logged in customer can cancel anyone else's booking by changing the id
+    # in the URL / form action, e.g. POST /cancel-booking/2 while logged in as a different customer.
+    b = Booking.query.filter_by(booking_id=booking_id).first_or_404()
     if b.status == "confirmed" and b.start_date > date.today():
         b.status = "cancelled"
         db.session.commit()

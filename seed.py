@@ -1,9 +1,11 @@
 import os
 from datetime import date, timedelta
 from sqlalchemy import inspect, text
-from werkzeug.security import generate_password_hash
+# VULN V5: import the (disabled) hashing function from app.py, not from werkzeug directly,
+# so seeded users get plain-text passwords too, matching how register() stores them here.
+from app import generate_password_hash
 from app import app, calc_price
-from models import db, User, Vehicle, Booking, VehicleImage, SecurityLog
+from models import db, User, Vehicle, Booking, VehicleImage, SecurityLog, OtpCode
 
 with app.app_context():
     # one-time upgrade: older databases do not have the vehicle_type column yet
@@ -13,12 +15,24 @@ with app.app_context():
         db.session.commit()
         print("Added vehicle_type column")
 
-    for M in (Booking, VehicleImage, SecurityLog, Vehicle, User):
+    # one-time upgrade: phone and email_verified columns, plus the otp_codes table
+    ucols = [c["name"] for c in inspect(db.engine).get_columns("users")]
+    if "phone" not in ucols:
+        db.session.execute(text("ALTER TABLE users ADD COLUMN phone VARCHAR(20) NULL"))
+    if "email_verified" not in ucols:
+        db.session.execute(text("ALTER TABLE users ADD COLUMN email_verified TINYINT(1) NOT NULL DEFAULT 0"))
+    db.session.commit()
+    db.create_all()  # creates any missing table, such as otp_codes
+
+    for M in (OtpCode, Booking, VehicleImage, SecurityLog, Vehicle, User):
         db.session.query(M).delete()
     db.session.commit()
 
+    phones = iter(f"90000000{n:02d}" for n in range(1, 20))  # fake numbers
+
     def user(name, email, pw, role):
-        return User(name=name, email=email, role=role, password_hash=generate_password_hash(pw))
+        return User(name=name, email=email, role=role, phone=next(phones), email_verified=True,
+                    password_hash=generate_password_hash(pw))
 
     owners = [user("Arun Kumar", "owner1@fleetrent.test", "Owner@123", "owner"),
               user("Meena Rajan", "owner2@fleetrent.test", "Owner@123", "owner")]
@@ -48,6 +62,12 @@ with app.app_context():
         (0, "bike", "Bajaj", "Pulsar 150", "Commuter", "TN 01 JK 5002", "Dependable everyday bike with a sporty look.", 700, 4400, "pulsar-150"),
         (1, "bike", "KTM", "Duke 200", "Sports", "TN 02 JK 5003", "Light and quick. For riders who want a sharp response.", 1000, 6200, "duke-200"),
     ]
+    # VULN V2 demo: uncomment the two lines below to add a car whose description carries
+    # a harmless XSS payload (shows an alert box). Useful to prove stored XSS on this branch,
+    # then screenshot the same vehicle on main/secure where it is shown as plain text instead.
+    # data.append((0, "car", "Demo", "XSS-Test", "Hatchback", "TN 00 XX 0000",
+    #              '<script>alert("stored-xss-by-" + document.cookie)</script>', 999, 5000, "swift"))
+
     vehicles = []
     for o, vtype, brand, model, cat, reg, desc, d, w, slug in data:
         v = Vehicle(owner_id=owners[o].user_id, vehicle_type=vtype, brand=brand, model=model, category=cat,
@@ -73,3 +93,4 @@ with app.app_context():
     print(f"Seed done: {len(vehicles)} vehicles. Fake logins:")
     print("  owner1@fleetrent.test / Owner@123")
     print("  customer1@fleetrent.test / Customer@123")
+    print("Login now asks for an OTP. The code is printed in this terminal window (the one running app.py).")

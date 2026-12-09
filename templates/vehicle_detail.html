@@ -9,7 +9,9 @@
     <p class="mb-2"><span class="plate">{{ car.registration_number }}</span>
       {% if car.category %}<span class="tag ms-2">{{ car.category }}</span>{% endif %}</p>
     <p class="text-muted small">Listed by {{ car.owner.name }}</p>
-    <p>{{ car.description }}</p>
+    <!-- VULN V2: |safe disables Jinja2 auto-escaping, so any HTML/JS saved in the description
+         runs in every visitor's browser (stored XSS). The secure branch removes |safe. -->
+    <p>{{ car.description|safe }}</p>
     <div class="price">Rs. {{ car.daily_price }} <small>per day</small> &nbsp; Rs. {{ car.weekly_price }} <small>per week</small></div>
     <p class="text-muted small mt-2">Rents for {{ car.min_duration }} to {{ car.max_duration }} days. Each full 7 days costs the weekly price. Remaining days cost the daily price.</p>
 

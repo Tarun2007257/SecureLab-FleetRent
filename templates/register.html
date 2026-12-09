@@ -5,13 +5,16 @@
   <form method="post">
     <div class="mb-3"><label class="form-label" for="name">Name</label><input class="form-control" id="name" name="name" required></div>
     <div class="mb-3"><label class="form-label" for="email">Email</label><input class="form-control" id="email" type="email" name="email" required></div>
+    <div class="mb-3"><label class="form-label" for="phone">Mobile number</label>
+      <input class="form-control" id="phone" name="phone" inputmode="numeric" maxlength="10" placeholder="10 digits" required></div>
     <div class="mb-3"><label class="form-label" for="password">Password</label>
       <input class="form-control" id="password" type="password" name="password" required>
       <div class="form-text">Use 8 or more characters with an upper case letter, a lower case letter and a digit.</div></div>
     <div class="mb-3"><label class="form-label" for="role">I want to</label>
       <select class="form-select" id="role" name="role">
-        <option value="customer">Rent cars</option><option value="owner">List my cars</option></select></div>
-    <button class="btn btn-go w-100">Create account</button>
+        <option value="customer">Rent vehicles</option><option value="owner">List my vehicles</option></select></div>
+    <button class="btn btn-go w-100">Create account and get a code</button>
   </form>
+  <p class="text-muted small mt-3 mb-0">Already have an account? <a href="/login">Log in</a></p>
 </div>
 {% endblock %}
