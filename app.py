@@ -453,7 +453,12 @@ def book(vehicle_id):
         flash("This car is already booked for part of those dates. Try other dates.", "danger")
         return back
 
-    total = calc_price(v, start, end)
+    # VULN V6: trust the price sent by the browser instead of recalculating it on the server.
+    client_total = request.form.get("client_total", "").strip()
+    try:
+        total = float(client_total) if client_total else calc_price(v, start, end)
+    except ValueError:
+        total = calc_price(v, start, end)
     b = Booking(vehicle_id=vehicle_id, customer_id=current_user.user_id,
                 start_date=start, end_date=end, total_price=total, status="confirmed")
     db.session.add(b)

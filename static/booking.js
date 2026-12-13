@@ -11,6 +11,7 @@
     if (d <= 0) { out.textContent = "The return date must be after the pickup date."; return; }
     if (d < min || d > max) { out.textContent = "This car rents for " + min + " to " + max + " days."; return; }
     var w = Math.floor(d / 7), r = d % 7, total = w * weekly + r * daily;
+    document.getElementById("client_total").value = total;
     out.innerHTML = d + " days: " + w + " week(s) at Rs. " + weekly + " + " + r + " day(s) at Rs. " + daily +
       "<br><strong>Total Rs. " + total + "</strong>";
   }

@@ -26,7 +26,8 @@
         <input class="form-control" type="date" id="end_date" name="end_date" min="{{ today }}" required></div>
       <div class="price-box" id="price-out" aria-live="polite">Choose both dates to see the price.</div>
       <p class="text-muted small">The final price is calculated again by the server when you confirm.</p>
-      <button class="btn btn-go w-100">Confirm booking</button>
+      <input type="hidden" id="client_total" name="client_total" value="0">
+        <button class="btn btn-go w-100">Confirm booking</button>
     </form>
     {% elif current_user.is_authenticated %}
       <div class="alert alert-info">Only customer accounts can book. Log in with a customer account.</div>
